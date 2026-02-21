@@ -1,175 +1,131 @@
-// ================================
-// PHASER GAME CONFIG
-// ================================
-
 const config = {
   type: Phaser.AUTO,
-  width: window.innerWidth,
-  height: window.innerHeight,
-  backgroundColor: '#000',
+  parent: 'game-container',
+  width: 1280,
+  height: 720,
+  backgroundColor: '#000000',
   pixelArt: true,
-  scene: {
-    preload,
-    create,
-    update
-  }
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH
+  },
+  scene: { preload, create, update }
 };
 
 new Phaser.Game(config);
 
-// ================================
-// GLOBAL STATE
-// ================================
+/* =========================
+   GLOBAL STATE
+========================= */
 
-let boy, girl;
+let girl, boy;
 let groundY;
-let currentState = 'idle';
+let currentState = 'locked';   // locked until intro ends
+let introState = 'black';
 
-let introState = 'black'; // black, cardSlide, cardIdle, hugScene, typing
-let card;
-let typingText;
-let clickText;
+let card, typingText, clickText;
+let hugSprite;
 
-let messages = [
-  "hey Babe! A Very Happy Anniversary My Cutiepie!",
-  "This one year has been the best year of my entire life. I have never been so grateful until I found you. I hope that many years down the line all i am blessed with wrinkles on your face and children who look and behave like you. I love you sooo much and the years to come."
-];
-
-let currentMessageIndex = 0;
+let isTyping = false;
 let fullMessage = "";
 let displayedMessage = "";
-let typingSpeed = 30;
-let isTyping = false;
+let currentSentenceIndex = 0;
+const typingSpeed = 40;
 
+let sentences = [
+  "Hey Babe! A Very Happy Anniversary My Cutiepie!",
+  "This one year has been the best year of my entire life.",
+  "I have never been so grateful until I found you.",
+  "I hope that many years down the line all I am blessed with is wrinkles on your face and children who look and behave like you.",
+  "I love you sooo much and the years to come."
+];
 
-// ================================
-// PRELOAD
-// ================================
+/* =========================
+   PRELOAD
+========================= */
 
 function preload() {
 
-  // CARD (SINGLE IMAGE)
+  this.load.image('bg', 'assets/bg.png');
   this.load.image('card', 'assets/template.png');
 
+  this.load.spritesheet('girlIdle', 'assets/a.png', { frameWidth: 159, frameHeight: 193 });
+  this.load.spritesheet('boyIdle', 'assets/b.png', { frameWidth: 177, frameHeight: 230 });
 
-  // BACKGROUND (single image)
-  this.load.image('bg', 'assets/bg.png');
+  this.load.spritesheet('boyCry', 'assets/cryingfacingleftboy.png', { frameWidth: 136, frameHeight: 124 });
+  this.load.spritesheet('girlCry', 'assets/cryingfacingrightgirl.png', { frameWidth: 157, frameHeight: 172 });
 
-  // ---------- IDLE ----------
-  this.load.spritesheet('girlIdle', 'assets/a.png', {
-    frameWidth: 159, // CHANGE IF NEEDED
-    frameHeight: 193
-  });
+  this.load.spritesheet('girlRun', 'assets/lefttorightgirl.png', { frameWidth: 144, frameHeight: 179 });
+  this.load.spritesheet('boyRun', 'assets/lefttorightboy.png', { frameWidth: 163, frameHeight: 215 });
 
-  this.load.spritesheet('boyIdle', 'assets/b.png', {
-    frameWidth: 177,
-    frameHeight: 230
-  });
-
-  // ---------- CRYING ----------
-  this.load.spritesheet('boyCry', 'assets/cryingfacingleftboy.png', {
-    frameWidth: 136,
-    frameHeight: 124
-  });
-
-  this.load.spritesheet('girlCry', 'assets/cryingfacingrightgirl.png', {
-    frameWidth: 157,
-    frameHeight: 172
-  });
-
-  // ---------- RUNNING (LEFT → RIGHT BASE) ----------
-  this.load.spritesheet('boyRun', 'assets/lefttorightboy.png', {
-    frameWidth: 163,
-    frameHeight: 215
-  });
-
-  this.load.spritesheet('girlRun', 'assets/lefttorightgirl.png', {
-    frameWidth: 144,
-    frameHeight: 179
-  });
-
-  // ---------- HUG ----------
-  this.load.spritesheet('hug', 'assets/hug.png', {
-    frameWidth: 119,
-    frameHeight: 120
-  });
+  this.load.spritesheet('hug', 'assets/hug.png', { frameWidth: 119, frameHeight: 120 });
 }
 
-// ================================
-// CREATE
-// ================================
+/* =========================
+   CREATE
+========================= */
 
 function create() {
 
-  // BACKGROUND
-  const bg = this.add.image(0, 0, 'bg').setOrigin(0);
-  bg.setDisplaySize(this.scale.width, this.scale.height);
+  const centerX = this.scale.width / 2;
+  const centerY = this.scale.height / 2;
 
   groundY = this.scale.height * 0.75;
 
-  // Hide background initially
-bg.setVisible(false);
+  // Background (hidden until garden)
+  const bg = this.add.image(centerX, centerY, 'bg')
+    .setDisplaySize(this.scale.width, this.scale.height)
+    .setVisible(false);
 
-// Create card (hidden at start)
-card = this.add.image(this.scale.width / 2, this.scale.height + 400, 'card');
-card.setDisplaySize(700, 500);
+  /* ========= CARD INTRO UI ========= */
 
-// Text object (hidden)
-typingText = this.add.text(
-  this.scale.width / 2,
-  this.scale.height / 2,
-  "",
-  {
-    fontFamily: "'Press Start 2P'",
+  card = this.add.image(centerX, centerY, 'card')
+    .setOrigin(0.5)
+    .setDisplaySize(700, 500)
+    .setVisible(false)
+    .setAlpha(0);
+
+  typingText = this.add.text(centerX, centerY, "", {
+    fontFamily: "monospace",
     fontSize: "18px",
-    color: "#6b3e26",
+    fontStyle: "bold",
+    color: "#5a3d2b",
     align: "center",
-    wordWrap: { width: 600 }
-  }
-).setOrigin(0.5);
-typingText.setVisible(false);
+    lineSpacing: 12,
+    wordWrap: { width: 530 }  // hard limit inside card
+  })
+  .setOrigin(0.5)
+  .setVisible(false);
 
-// Blinking click text
-clickText = this.add.text(
-  this.scale.width / 2,
-  this.scale.height / 2 + 220,
-  "click enter 𖹭",
-  {
+  clickText = this.add.text(centerX, centerY + 220, "Press ENTER ❤️", {
     fontFamily: "'Press Start 2P'",
     fontSize: "14px",
-    color: "#6b3e26"
-  }
-).setOrigin(0.5);
+    color: "#ffffff"
+  })
+  .setOrigin(0.5)
+  .setVisible(false);
 
-clickText.setVisible(false);
+  this.tweens.add({
+    targets: clickText,
+    alpha: { from: 1, to: 0.4 },
+    duration: 1500,
+    yoyo: true,
+    repeat: -1
+  });
 
-// Blink effect
-this.time.addEvent({
-  delay: 500,
-  loop: true,
-  callback: () => {
-    if (clickText.visible) {
-      clickText.visible = !clickText.visible;
-    }
-  }
-});
+  /* ========= CHARACTERS ========= */
 
-
-  // GIRL
   girl = this.add.sprite(this.scale.width * 0.35, groundY, 'girlIdle')
     .setOrigin(0.5, 1)
     .setInteractive({ draggable: true });
 
-  // BOY
   boy = this.add.sprite(this.scale.width * 0.65, groundY, 'boyIdle')
     .setOrigin(0.5, 1)
     .setInteractive({ draggable: true });
 
-  // STORE IDLE HEIGHTS (REFERENCE SIZE)
   girl.idleHeight = girl.height;
   boy.idleHeight = boy.height;
 
-  // ---------- ANIMATIONS ----------
   makeAnim(this, 'girlIdle', 'girlIdle', 4);
   makeAnim(this, 'boyIdle', 'boyIdle', 4);
   makeAnim(this, 'girlCry', 'girlCry', 4);
@@ -181,10 +137,42 @@ this.time.addEvent({
   girl.play('girlIdle');
   boy.play('boyIdle');
 
-  // ---------- DRAG EVENTS ----------
+  girl.setVisible(false);
+  boy.setVisible(false);
+
+  /* ========= INTRO FLOW ========= */
+
+  this.input.keyboard.on('keydown-ENTER', () => {
+
+    if (introState === 'black') {
+      introState = 'card';
+      card.setVisible(true);
+      clickText.setVisible(true);
+      this.tweens.add({ targets: card, alpha: 1, duration: 800 });
+    }
+
+    else if (introState === 'card') {
+      clickText.setVisible(false);
+      startIntroRun(this);
+    }
+
+    else if (introState === 'typing' && !isTyping) {
+      clickText.setVisible(false);
+
+      if (currentSentenceIndex < sentences.length - 1) {
+        currentSentenceIndex++;
+        startTyping(this);
+      } else {
+        startGarden(this, bg);
+      }
+    }
+  });
+
+  /* ========= ORIGINAL DRAG SYSTEM ========= */
+
   this.input.on('dragstart', (pointer, obj) => {
 
-    if (currentState !== 'idle' || introState !== 'garden') return;
+    if (currentState !== 'idle') return;
 
     if (obj === boy) {
       currentState = 'draggingBoy';
@@ -214,76 +202,117 @@ this.time.addEvent({
     }
   });
 
-  this.input.keyboard.on('keydown-ENTER', () => {
-
-  // BLACK → CARD SLIDE
-  if (introState === 'black') {
-
-    introState = 'cardSlide';
-
-    this.tweens.add({
-      targets: card,
-      y: this.scale.height / 2,
-      duration: 800,
-      ease: 'Power2',
-      onComplete: () => {
-        introState = 'cardIdle';
-        clickText.setVisible(true);
-      }
-    });
-  }
-
-  // CARD → HUG
-  else if (introState === 'cardIdle') {
-
-    clickText.setVisible(false);
-    introState = 'hugScene';
-
-    reunite(this); // reuse your reunion logic
-  }
-
-  // AFTER MESSAGE FINISHED
-  else if (introState === 'typing' && !isTyping) {
-
-    if (currentMessageIndex < messages.length - 1) {
-      currentMessageIndex++;
-      startTyping(this);
-    } else {
-      endIntro(this);
-    }
-  }
-
-});
-
 }
 
-// ================================
-// UPDATE (EMPTY ON PURPOSE)
-// ================================
+/* =========================
+   INTRO RUN + HUG
+========================= */
 
-function update() {}
+function startIntroRun(scene) {
 
-// ================================
-// HELPERS
-// ================================
+  introState = 'run';
 
-function makeAnim(scene, key, sheet, fps) {
-  scene.anims.create({
-    key,
-    frames: scene.anims.generateFrameNumbers(sheet),
-    frameRate: fps,
-    repeat: -1
+  girl.setVisible(true);
+  boy.setVisible(true);
+
+  girl.setPosition(-100, groundY).setFlipX(false).play('girlRun');
+  boy.setPosition(scene.scale.width + 100, groundY).setFlipX(true).play('boyRun');
+
+  const meetX = scene.scale.width / 2;
+
+  scene.tweens.add({ targets: girl, x: meetX - 20, duration: 1200 });
+  scene.tweens.add({
+    targets: boy,
+    x: meetX + 20,
+    duration: 1200,
+    onComplete: () => startIntroHug(scene)
   });
 }
 
-function normalizeHeight(sprite, targetHeight) {
-  const scale = targetHeight / sprite.height;
-  sprite.setScale(scale);
+function startIntroHug(scene) {
+
+  girl.setVisible(false);
+  boy.setVisible(false);
+
+  hugSprite = scene.add.sprite(scene.scale.width/2, groundY, 'hug')
+    .setOrigin(0.5,1)
+    .play('hugAnim');
+
+  scene.time.delayedCall(2000, () => {
+    hugSprite.destroy();
+    startTyping(scene);
+  });
 }
 
-// ================================
-// REUNION LOGIC
-// ================================
+/* =========================
+   TYPING
+========================= */
+
+function startTyping(scene) {
+
+  introState = 'typing';
+  card.setVisible(true);
+  typingText.setVisible(true);
+
+  fullMessage = sentences[currentSentenceIndex];
+  displayedMessage = "";
+  typingText.setText("");
+  isTyping = true;
+
+  scene.time.addEvent({
+    delay: typingSpeed,
+    repeat: fullMessage.length - 1,
+    callback: () => {
+      displayedMessage += fullMessage[displayedMessage.length];
+      typingText.setText(displayedMessage);
+
+      if (displayedMessage.length === fullMessage.length) {
+        isTyping = false;
+        clickText.setVisible(true);
+      }
+    }
+  });
+}
+
+/* =========================
+   GARDEN START
+========================= */
+
+function startGarden(scene, bg) {
+
+  introState = 'garden';
+  currentState = 'idle';
+
+  // Fade out to black
+  scene.cameras.main.fadeOut(800, 0, 0, 0);
+
+  scene.cameras.main.once('camerafadeoutcomplete', () => {
+
+    // Destroy intro UI
+    card.destroy();
+    typingText.destroy();
+    clickText.destroy();
+
+    // Show garden background
+    bg.setVisible(true);
+
+    girl.setVisible(true);
+    boy.setVisible(true);
+
+    girl.play('girlIdle');
+    boy.play('boyIdle');
+
+    girl.x = scene.scale.width * 0.35;
+    boy.x = scene.scale.width * 0.65;
+
+    // Fade back in
+    scene.cameras.main.fadeIn(800, 0, 0, 0);
+  });
+}
+
+/* =========================
+   ORIGINAL REUNION LOGIC
+========================= */
 
 function reunite(scene) {
 
@@ -294,7 +323,6 @@ function reunite(scene) {
 
   const meetX = (girl.x + boy.x) / 2;
 
-  // Face each other
   if (girl.x < boy.x) {
     girl.setFlipX(false);
     boy.setFlipX(true);
@@ -303,35 +331,24 @@ function reunite(scene) {
     boy.setFlipX(false);
   }
 
-  // PLAY FIRST
   girl.play('girlRun');
   boy.play('boyRun');
-
-  // THEN normalize to idle size (important)
-  normalizeHeight(girl, girl.idleHeight);
-  normalizeHeight(boy, boy.idleHeight);
 
   scene.tweens.add({
     targets: girl,
     x: meetX - 8,
-    duration: 800,
-    ease: 'Linear'
+    duration: 800
   });
 
   scene.tweens.add({
     targets: boy,
     x: meetX + 8,
     duration: 800,
-    ease: 'Linear',
-    onComplete: () => hug(scene)
+    onComplete: () => gardenHug(scene)
   });
 }
 
-// ================================
-// HUG SEQUENCE
-// ================================
-
-function hug(scene) {
+function gardenHug(scene) {
 
   currentState = 'hugging';
 
@@ -344,78 +361,36 @@ function hug(scene) {
     'hug'
   ).setOrigin(0.5, 1);
 
-  normalizeHeight(hugSprite, girl.idleHeight);
-
   hugSprite.play('hugAnim');
 
   scene.time.delayedCall(3000, () => {
 
-  hugSprite.destroy();
+    hugSprite.destroy();
 
-  // Keep characters hidden after hug
-  girl.setVisible(false);
-  boy.setVisible(false);
+    girl.setVisible(true);
+    boy.setVisible(true);
 
-  // Do NOT reset position
-  // Do NOT play idle
-  // Do NOT set currentState = 'idle'
+    girl.play('girlIdle');
+    boy.play('boyIdle');
 
-  startTyping(scene);
+    girl.x = scene.scale.width * 0.35;
+    boy.x = scene.scale.width * 0.65;
 
-});
-
-}
-
-function startTyping(scene) {
-
-  introState = 'typing';
-  typingText.setVisible(true);
-
-  fullMessage = messages[currentMessageIndex];
-  displayedMessage = "";
-  typingText.setText("");
-  isTyping = true;
-
-  scene.time.addEvent({
-    delay: typingSpeed,
-    repeat: fullMessage.length - 1,
-    callback: () => {
-
-      displayedMessage += fullMessage[displayedMessage.length];
-      typingText.setText(displayedMessage);
-
-      if (displayedMessage.length === fullMessage.length) {
-        isTyping = false;
-        clickText.setVisible(true);
-      }
-    }
+    currentState = 'idle';
   });
 }
 
-function endIntro(scene) {
+/* ========================= */
 
-  introState = 'garden';
+function update(){}
 
-  card.destroy();
-  typingText.destroy();
-  clickText.destroy();
-
-  // Show background again
-  scene.children.list[0].setVisible(true);
-
-  // Reset characters
-  girl.setVisible(true);
-  boy.setVisible(true);
-
-  girl.x = scene.scale.width * 0.35;
-  boy.x = scene.scale.width * 0.65;
-
-  girl.setScale(1);
-  boy.setScale(1);
-
-  girl.play('girlIdle');
-  boy.play('boyIdle');
-
-  currentState = 'idle';
+function makeAnim(scene, key, sheet, fps) {
+  scene.anims.create({
+    key,
+    frames: scene.anims.generateFrameNumbers(sheet),
+    frameRate: fps,
+    repeat: -1
+  });
 }
+
 
